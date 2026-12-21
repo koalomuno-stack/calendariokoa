@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nuestro Calendario</title>
+<style>
+* { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+body { margin: 0; padding: 15px; min-height: 100vh; background: linear-gradient(135deg, #FF9A9E, #FECFEF, #A1C4FD); display: flex; flex-direction: column; align-items: center; }
+.box { width: 100%; max-width: 950px; background: rgba(255,255,255,0.95); padding: 18px; border-radius: 20px; box-shadow: 0 8px 25px rgba(0,0,0,0.1); margin-bottom: 15px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+input { padding: 8px 12px; border: 2px solid #dfe6e9; border-radius: 10px; font-weight: bold; width: 140px; }
+.btn { padding: 8px 14px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; color: #fff; background: #FF5E7E; }
+.btn-p { background: #6C5CE7; }
+.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.wday { text-align: center; font-weight: bold; color: #636e72; padding-bottom: 6px; }
+.day { min-height: 100px; background: #f8f9fa; border-radius: 12px; padding: 6px; border: 2px solid #e0e0e0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.day:hover { border-color: #FF5E7E; background: #fff; }
+.day.today { border-color: #6C5CE7; background: #f3f0ff; }
+.day.empty { background: transparent; border: none; cursor: default; }
+.note { padding: 4px 6px; border-radius: 6px; font-size: 0.78rem; box-shadow: 1px 2px 4px rgba(0,0,0,0.15); font-weight: 600; word-break: break-word; }
+.auth { font-size: 0.65rem; opacity: 0.75; display: block; font-weight: normal; }
+.modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 99; padding: 15px; }
+.modal { background: #fff; width: 100%; max-width: 420px; border-radius: 20px; padding: 20px; max-height: 90vh; overflow-y: auto; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; }
+.opt { font-size: 1.4rem; padding: 4px 8px; border-radius: 8px; cursor: pointer; background: #f1f2f6; border: 2px solid transparent; }
+.opt.sel { border-color: #FF5E7E; background: #ffeaa7; }
+.col { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
+.col.sel { border-color: #2d3436; }
+textarea { width: 100%; height: 75px; border-radius: 10px; border: 2px solid #dfe6e9; padding: 8px; font-size: 0.95rem; }
+.item { padding: 8px 10px; border-radius: 10px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+<div class="box top">
+  <h2 style="margin:0">🗓️ Nuestro Calendario</h2>
+  <div>
+    <input id="uName" placeholder="Tu nombre">
+    <input id="rCode" placeholder="Código Pareja">
+    <button class="btn btn-p" onclick="saveProfile()">💾 Guardar</button>
+  </div>
+</div>
+<div class="box">
+  <div class="head">
+    <button class="btn" onclick="moveMonth(-1)">◀ Anterior</button>
+    <h2 id="mLabel" style="margin:0;text-transform:capitalize"></h2>
+    <button class="btn" onclick="moveMonth(1)">Siguiente ▶</button>
+  </div>
+  <div class="grid">
+    <div class="wday">Dom</div><div class="wday">Lun</div><div class="wday">Mar</div><div class="wday">Mié</div><div class="wday">Jue</div><div class="wday">Vie</div><div class="wday">Sáb</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<div class="modal-bg" id="mBg">
+  <div class="modal">
+    <h3 id="mTitle" style="margin-top:0"></h3>
+    <strong>Emoji:</strong><div class="row" id="eRow"></div>
+    <strong>Color:</strong><div class="row" id="cRow"></div>
+    <textarea id="nTxt" placeholder="Escribe tu nota aquí..."></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn" style="flex:1" onclick="addNote()">📌 Pegar Nota</button>
+      <button class="btn" style="background:#999" onclick="closeM()">Cerrar</button>
+    </div>
+    <div id="nList"></div>
+  </div>
+</div>
+
+<script>
+var cur = new Date(), selKey = "", editId = "";
+var data = JSON.parse(localStorage.getItem("cal_data") || "{}");
+var ems = "❤️,🎉,🍽️,✈️,🎂,🏥,🛒,🎬,💼,🐾,⭐,🎁".split(",");
+var cols = "#FFF740,#FF7EB9,#7AFCFF,#FEFF9C,#A3FFAC,#D4A5FF".split(",");
+var mos = "enero,febrero,marzo,abril,mayo,junio,julio,agosto,septiembre,octubre,noviembre,diciembre".split(",");
+var selE = "❤️", selC = "#FFF740";
+
+document.getElementById("uName").value = localStorage.getItem("cal_u") || "";
+document.getElementById("rCode").value = localStorage.getItem("cal_r") || "";
+
+function drawPickers() {
+  document.getElementById("eRow").innerHTML = ems.map(e => `<span class="opt ${e===selE?'sel':''}" onclick="selE='${e}';drawPickers()">${e}</span>`).join("");
+  document.getElementById("cRow").innerHTML = cols.map(c => `<div class="col ${c===selC?'sel':''}" style="background:${c}" onclick="selC='${c}';drawPickers()"></div>`).join("");
+}
+
+function drawCal() {
+  var y = cur.getFullYear(), m = cur.getMonth();
+  document.getElementById("mLabel").textContent = mos[m] + " " + y;
+  var fDay = new Date(y, m, 1).getDay(), dMax = new Date(y, m + 1, 0).getDate();
+  var g = document.getElementById("grid"); g.innerHTML = "";
+  var now = new Date(), tKey = now.getFullYear()+"-"+(now.getMonth()+1)+"-"+now.getDate();
+
+  for (var i = 0; i < fDay; i++) g.innerHTML += `<div class="day empty"></div>`;
+  for (var d = 1; d <= dMax; d++) {
+    var k = y + "-" + (m + 1) + "-" + d;
+    var list = data[k] || {};
+    var html = Object.keys(list).map(id => `<div class="note" style="background:${list[id].c}">${list[id].e} ${list[id].t}<span class="auth">— ${list[id].a}</span></div>`).join("");
+    g.innerHTML += `<div class="day ${k===tKey?'today':''}" onclick="openM('${k}')"><strong>${d}</strong>${html}</div>`;
+  }
+}
+
+function moveMonth(n) { cur.setMonth(cur.getMonth() + n); drawCal(); }
+function saveProfile() {
+  localStorage.setItem("cal_u", document.getElementById("uName").value.trim() || "Yo");
+  localStorage.setItem("cal_r", document.getElementById("rCode").value.trim().toUpperCase());
+  alert("Perfil guardado");
+}
+function openM(k) {
+  selKey = k; editId = ""; document.getElementById("nTxt").value = "";
+  document.getElementById("mTitle").textContent = "📌 Notas del " + k;
+  document.getElementById("mBg").style.display = "flex";
+  drawList();
+}
+function closeM() { document.getElementById("mBg").style.display = "none"; }
+function drawList() {
+  var l = document.getElementById("nList"), list = data[selKey] || {};
+  var keys = Object.keys(list);
+  if (!keys.length) { l.innerHTML = "<p style='color:#777'>Sin notas aún.</p>"; return; }
+  l.innerHTML = keys.map(id => `<div class="item" style="background:${list[id].c}"><div><strong>${list[id].e} ${list[id].t}</strong><br><small>Por: ${list[id].a}</small></div><div><button onclick="editN('${id}')">✏️</button> <button onclick="delN('${id}')">🗑️</button></div></div>`).join("");
+}
+function addNote() {
+  var t = document.getElementById("nTxt").value.trim(); if (!t) return;
+  var a = document.getElementById("uName").value.trim() || "Yo";
+  var id = editId || ("n" + Date.now());
+  if (!data[selKey]) data[selKey] = {};
+  data[selKey][id] = { t: t, e: selE, c: selC, a: a };
+  localStorage.setItem("cal_data", JSON.stringify(data));
+  editId = ""; document.getElementById("nTxt").value = "";
+  drawCal(); drawList();
+}
+function editN(id) {
+  var n = data[selKey][id]; editId = id;
+  document.getElementById("nTxt").value = n.t; selE = n.e; selC = n.c; drawPickers();
+}
+function delN(id) {
+  delete data[selKey][id];
+  localStorage.setItem("cal_data", JSON.stringify(data));
+  drawCal(); drawList();
+}
+drawPickers(); drawCal();
+
+
+// --- ENLACE EN TIEMPO REAL ---
+var FB_URL = "https://calendariokoa-default-rtdb.firebaseio.com/";
+
+function subirNube() {
+  var r = localStorage.getItem("cal_r");
+  if (!r || FB_URL.indexOf("http") !== 0) return;
+  fetch(FB_URL + "/salas/" + r + ".json", { method: "PUT", body: JSON.stringify(data) });
+}
+
+function bajarNube() {
+  var r = localStorage.getItem("cal_r");
+  if (!r || FB_URL.indexOf("http") !== 0) return;
+  fetch(FB_URL + "/salas/" + r + ".json").then(res => res.json()).then(nube => {
+    if (nube) {
+      data = nube;
+      localStorage.setItem("cal_data", JSON.stringify(data));
+      drawCal();
+      if (document.getElementById("mBg").style.display === "flex") drawList();
+    }
+  });
+}
+
+var oldAdd = addNote, oldDel = delN, oldSave = saveProfile;
+addNote = function() { oldAdd(); subirNube(); };
+delN = function(id) { oldDel(id); subirNube(); };
+saveProfile = function() { oldSave(); bajarNube(); };
+
+bajarNube();
+setInterval(bajarNube, 4000);
+
+
+
+</script>
+</body>
+</html>
+
+
