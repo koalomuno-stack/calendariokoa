@@ -7,12 +7,7 @@
   "theme_color": "#74B9FF",
   "icons": [
     {
-      "src": "https://githubusercontent.com",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "https://githubusercontent.com",
+      "src": "./IconoCave_negro.png",
       "sizes": "512x512",
       "type": "image/png"
     }
