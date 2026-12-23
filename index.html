@@ -182,7 +182,7 @@ drawPickers(); drawCal();
 
 
 // --- ENLACE EN TIEMPO REAL ---
-var FB_URL = "https://calendariokoa-default-rtdb.firebaseio.com/";
+var FB_URL = "https://calendariokoa-default-rtdb.firebaseio.com";
 
 function subirNube() {
   var r = localStorage.getItem("cal_r");
@@ -190,17 +190,23 @@ function subirNube() {
   fetch(FB_URL + "/salas/" + r + ".json", { method: "PUT", body: JSON.stringify(data) });
 }
 
+var cargando = false;
 function bajarNube() {
   var r = localStorage.getItem("cal_r");
-  if (!r || FB_URL.indexOf("http") !== 0) return;
-  fetch(FB_URL + "/salas/" + r + ".json").then(res => res.json()).then(nube => {
-    if (nube) {
-      data = nube;
-      localStorage.setItem("cal_data", JSON.stringify(data));
-      drawCal();
-      if (document.getElementById("mBg").style.display === "flex") drawList();
-    }
-  });
+  if (!r || cargando) return;
+  cargando = true;
+  fetch(FB_URL + "/salas/" + r + ".json")
+    .then(res => res.json())
+    .then(nube => {
+      if (nube) {
+        data = nube;
+        localStorage.setItem("cal_data", JSON.stringify(data));
+        drawCal();
+        if (document.getElementById("mBg").style.display === "flex") drawList();
+      }
+    })
+    .catch(() => {})
+    .finally(() => { cargando = false; });
 }
 
 var oldAdd = addNote, oldDel = delN, oldSave = saveProfile;
@@ -212,9 +218,60 @@ bajarNube();
 setInterval(bajarNube, 4000);
 
 
+// --- ENLACE EN TIEMPO REAL CON MODO SIN SEÑAL ---
+var FB_URL = "https://firebaseio.com";
+var cargando = false;
+
+function subirNube() {
+  var r = localStorage.getItem("cal_r");
+  if (!r) return;
+  localStorage.setItem("cal_pendiente", "1"); // Marca que hay cambios sin subir
+  if (!navigator.onLine) return; // Si no hay señal, espera
+
+  fetch(FB_URL + "/salas/" + r + ".json", { method: "PUT", body: JSON.stringify(data) })
+    .then(res => { if (res.ok) localStorage.removeItem("cal_pendiente"); })
+    .catch(() => {});
+}
+
+function bajarNube() {
+  var r = localStorage.getItem("cal_r");
+  if (!r || cargando || !navigator.onLine) return;
+
+  // Si hay cambios hechos sin señal, primero los sube antes de descargar
+  if (localStorage.getItem("cal_pendiente") === "1") {
+    subirNube();
+    return;
+  }
+
+  cargando = true;
+  fetch(FB_URL + "/salas/" + r + ".json")
+    .then(res => res.json())
+    .then(nube => {
+      if (nube && localStorage.getItem("cal_pendiente") !== "1") {
+        data = nube;
+        localStorage.setItem("cal_data", JSON.stringify(data));
+        drawCal();
+        if (document.getElementById("mBg").style.display === "flex") drawList();
+      }
+    })
+    .catch(() => {})
+    .finally(() => { cargando = false; });
+}
+
+var oldAdd = addNote, oldDel = delN, oldSave = saveProfile;
+addNote = function() { oldAdd(); subirNube(); };
+delN = function(id) { oldDel(id); subirNube(); };
+saveProfile = function() { oldSave(); bajarNube(); };
+
+// Sube automáticamente en cuanto regresa la señal del celular
+window.addEventListener("online", subirNube);
+
+bajarNube();
+setInterval(bajarNube, 4000);
+
+
+
 
 </script>
 </body>
 </html>
-
-
